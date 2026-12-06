@@ -42,6 +42,11 @@ change in FLOPs.
 Pruning the least relevant layers costs little; pruning the most relevant ones collapses the model. The first
 layers and the last ones are consistently the most relevant, and the least relevant are in the middle.
 
+> **About these numbers.** They are the results reported in the paper. This repository is a cleaned-up
+> reimplementation of the original research code, and the original trained checkpoints were not kept. The model
+> structure, parameter counts and FLOPs match the paper (within 0.5 %), and the method is covered by unit tests,
+> but the accuracies above have not yet been re-run with this code.
+
 ## Installation
 
 ```bash
@@ -82,6 +87,7 @@ UCF101 and Video Swin (`--model` also accepts `timesformer` and `mvit`).
 ```bash
 # 1. Fine-tune from Kinetics-400 (40 epochs, batch 8, Adam, lr 2e-5)
 python scripts/train.py --config configs/ucf101.yaml --model videoswin --out runs/ucf101_videoswin
+#    on a smaller GPU, add --batch-size 2: gradients are accumulated to keep the effective batch at 8
 
 # 2. Score every layer on the training set
 python scripts/layer_relevance.py --config configs/ucf101.yaml \

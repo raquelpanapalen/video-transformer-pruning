@@ -26,6 +26,8 @@ def main() -> None:
     parser.add_argument("--out", required=True, help="output folder for best.pt and metrics.json")
     parser.add_argument("--data-root", help="override data.root from the config")
     parser.add_argument("--epochs", type=int, help="override train.epochs")
+    parser.add_argument("--batch-size", type=int, help="clips per step; the effective batch size is kept "
+                        "at train.batch_size through gradient accumulation (for small GPUs)")
     parser.add_argument("--device")
     args = parser.parse_args()
 
@@ -35,7 +37,12 @@ def main() -> None:
     device = get_device(args.device)
     out = Path(args.out)
 
-    loaders = {split: build_loader(cfg, split) for split in ("train", "val", "test")}
+    effective = cfg["train"]["batch_size"]
+    step_size = args.batch_size or effective
+    if effective % step_size:
+        sys.exit(f"--batch-size must divide train.batch_size ({effective})")
+    accumulate = effective // step_size
+    loaders = {split: build_loader(cfg, split, batch_size=step_size) for split in ("train", "val", "test")}
     classes = loaders["train"].dataset.classes
     num_frames = cfg["data"]["num_frames"]
 
@@ -44,7 +51,8 @@ def main() -> None:
 
     history, best = [], -1.0
     for epoch in range(1, epochs + 1):
-        train_m = run_epoch(model, loaders["train"], device, optimizer, desc=f"train {epoch}/{epochs}")
+        train_m = run_epoch(model, loaders["train"], device, optimizer, desc=f"train {epoch}/{epochs}",
+                            accumulate=accumulate)
         val_m = evaluate(model, loaders["val"], device, desc=f"val {epoch}/{epochs}")
         history.append({"epoch": epoch, "train": train_m, "val": val_m})
         print(f"epoch {epoch}: train loss {train_m['loss']:.4f} top1 {train_m['top1']:.2f} | "

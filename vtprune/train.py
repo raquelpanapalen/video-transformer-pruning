@@ -16,21 +16,29 @@ def run_epoch(
     device: torch.device | str,
     optimizer: torch.optim.Optimizer | None = None,
     desc: str = "",
+    accumulate: int = 1,
 ) -> dict[str, float]:
-    """One pass over ``loader``. Trains when an optimizer is given, otherwise evaluates."""
+    """One pass over ``loader``. Trains when an optimizer is given, otherwise evaluates.
+
+    With ``accumulate=k`` the optimizer steps every k batches, so batch size b with
+    accumulation k behaves like batch size b*k (e.g. 2 x 4 = the paper's 8 on a small GPU).
+    """
     train = optimizer is not None
     model.train(train)
     loss_fn = nn.CrossEntropyLoss()
     total_loss, top1, top5, n = 0.0, 0, 0, 0
+    if train:
+        optimizer.zero_grad(set_to_none=True)
     with torch.set_grad_enabled(train):
-        for x, y in tqdm(loader, desc=desc, leave=False):
+        for i, (x, y) in enumerate(tqdm(loader, desc=desc, leave=False), start=1):
             x, y = x.to(device, non_blocking=True), y.to(device, non_blocking=True)
             logits = model(x)
             loss = loss_fn(logits, y)
             if train:
-                optimizer.zero_grad(set_to_none=True)
-                loss.backward()
-                optimizer.step()
+                (loss / accumulate).backward()
+                if i % accumulate == 0 or i == len(loader):
+                    optimizer.step()
+                    optimizer.zero_grad(set_to_none=True)
             total_loss += loss.item() * len(y)
             top1 += topk_correct(logits, y, 1)
             top5 += topk_correct(logits, y, 5)
