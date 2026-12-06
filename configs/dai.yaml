@@ -1,0 +1,14 @@
+# DriverActionInsight (DAI). The dataset is not public; see README.
+data:
+  dataset: dai
+  root: data/DAI
+  num_frames: 16
+  resize: 256
+  crop: 224
+  num_workers: 8
+
+train:
+  epochs: 40
+  batch_size: 8
+  lr: 2.0e-5
+  seed: 0

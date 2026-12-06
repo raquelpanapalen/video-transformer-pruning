@@ -1,0 +1,27 @@
+cff-version: 1.2.0
+message: "If you use this code, please cite the paper below."
+title: "Importance-Guided Interpretability and Pruning for Video Transformers in Driver Action Recognition"
+authors:
+  - family-names: Panadero
+    given-names: Raquel
+  - family-names: Schörkhuber
+    given-names: Dominik
+  - family-names: Gelautz
+    given-names: Margrit
+repository-code: "https://github.com/raquelpanapalen/master-th"
+license: MIT
+preferred-citation:
+  type: conference-paper
+  title: "Importance-Guided Interpretability and Pruning for Video Transformers in Driver Action Recognition"
+  authors:
+    - family-names: Panadero
+      given-names: Raquel
+    - family-names: Schörkhuber
+      given-names: Dominik
+    - family-names: Gelautz
+      given-names: Margrit
+  collection-title: "Proceedings of the IEEE/CVF Winter Conference on Applications of Computer Vision (WACV)"
+  year: 2025
+  start: 5295
+  end: 5304
+  url: "https://openaccess.thecvf.com/content/WACV2025/html/Palenzuela_Importance-Guided_Interpretability_and_Pruning_for_Video_Transformers_in_Driver_Action_WACV_2025_paper.html"

@@ -1,0 +1,20 @@
+# data and outputs (never commit videos, frames or checkpoints)
+/data/
+/runs/
+*.pt
+*.pth
+*.ckpt
+
+# python
+__pycache__/
+*.egg-info/
+.pytest_cache/
+.venv/
+venv/
+
+# notebooks: commit them without outputs only
+.ipynb_checkpoints/
+
+.DS_Store
+.vscode/
+.idea/

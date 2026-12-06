@@ -1,0 +1,10 @@
+# minimum versions are the ones the code was tested with
+torch>=2.15
+torchvision>=0.29
+transformers>=5.26
+av>=18.1
+numpy
+pillow
+pyyaml
+tqdm
+matplotlib

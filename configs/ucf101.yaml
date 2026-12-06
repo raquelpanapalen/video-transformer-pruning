@@ -1,0 +1,14 @@
+# UCF101, split 1. Settings from Sec. 4.2 of the paper.
+data:
+  dataset: ucf101
+  root: data/UCF101        # see README for the expected layout
+  num_frames: 16           # frames sampled evenly over each clip
+  resize: 256              # frames are resized to 256x256 ...
+  crop: 224                # ... then cropped (random for training, centre for eval)
+  num_workers: 8
+
+train:
+  epochs: 40
+  batch_size: 8
+  lr: 2.0e-5               # Adam, cross-entropy loss
+  seed: 0
