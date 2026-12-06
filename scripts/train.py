@@ -2,7 +2,8 @@
 
     python scripts/train.py --config configs/ucf101.yaml --model videoswin --out runs/ucf101_videoswin
 
-Writes best.pt (best validation top-1), metrics.json and train.log to --out.
+Writes best.pt (best validation top-1), last.pt (to resume), metrics.json and train.log to --out.
+If a run is interrupted (e.g. a Colab session ends), run the same command with --resume.
 """
 
 from __future__ import annotations
@@ -34,6 +35,7 @@ def main() -> None:
     parser.add_argument("--epochs", type=int, help="override train.epochs")
     parser.add_argument("--batch-size", type=int, help="clips per step; the effective batch size is kept "
                         "at train.batch_size through gradient accumulation (for small GPUs)")
+    parser.add_argument("--resume", action="store_true", help="continue from last.pt in --out if it exists")
     parser.add_argument("--log-every", type=int, default=50, help="log running metrics every N batches (0: off)")
     parser.add_argument("--device")
     args = parser.parse_args()
@@ -66,10 +68,25 @@ def main() -> None:
     optimizer = torch.optim.Adam(model.parameters(), lr=cfg["train"]["lr"])
     log.info("optimizer: Adam, lr %g, %d epochs", cfg["train"]["lr"], epochs)
 
-    history, best = [], -1.0
+    history, best, first_epoch = [], -1.0, 1
+    last_path = out / "last.pt"
+    if args.resume and last_path.exists():
+        state = torch.load(last_path, map_location="cpu", weights_only=False)
+        if state["model"] != model.name:
+            sys.exit(f"{last_path} is a {state['model']} run, not {model.name}")
+        model.load_state_dict(state["state_dict"])
+        optimizer.load_state_dict(state["optimizer"])
+        torch.set_rng_state(state["rng"])
+        history, best, first_epoch = state["history"], state["best"], state["epoch"] + 1
+        log.info("resuming from %s: epoch %d done, best val top-1 %.2f%%", last_path, state["epoch"], best)
+    elif args.resume:
+        log.info("--resume: no %s yet, starting from scratch", last_path)
+    if first_epoch > epochs:
+        log.info("all %d epochs already done", epochs)
+
     run_start = time.time()
     with logging_redirect_tqdm(loggers=[log]):
-        for epoch in range(1, epochs + 1):
+        for epoch in range(first_epoch, epochs + 1):
             train_m = run_epoch(model, loaders["train"], device, optimizer, desc=f"train {epoch}/{epochs}",
                                 accumulate=accumulate, log_every=args.log_every)
             val_m = evaluate(model, loaders["val"], device, desc=f"val {epoch}/{epochs}")
@@ -80,7 +97,7 @@ def main() -> None:
                 "%s (%.2f clips/s) | eta %s",
                 epoch, epochs, train_m["loss"], train_m["top1"], val_m["loss"], val_m["top1"], val_m["top5"],
                 format_duration(train_m["seconds"] + val_m["seconds"]), train_m["clips"] / train_m["seconds"],
-                format_duration(elapsed / epoch * (epochs - epoch)),
+                format_duration(elapsed / (epoch - first_epoch + 1) * (epochs - epoch)),
             )
             if val_m["top1"] > best:
                 log.info("new best validation top-1 %.2f%% (was %.2f%%), saving %s",
@@ -89,7 +106,14 @@ def main() -> None:
                 save_checkpoint(out / "best.pt", model, classes, num_frames=num_frames,
                                 dataset=cfg["data"]["dataset"], epoch=epoch, val_top1=best)
             write_json(out / "metrics.json", {"history": history})
+            _save_atomic({
+                "model": model.name, "state_dict": model.state_dict(), "optimizer": optimizer.state_dict(),
+                "rng": torch.get_rng_state(), "history": history, "best": best, "epoch": epoch,
+            }, last_path)
+            log.info("saved %s (resume point after epoch %d)", last_path, epoch)
 
+        if not (out / "best.pt").exists():
+            sys.exit(f"no {out / 'best.pt'} to test")
         model, ckpt = load_checkpoint(out / "best.pt", device)
         log.info("testing the best checkpoint (epoch %d)", ckpt["epoch"])
         test_m = evaluate(model, loaders["test"], device, desc="test")
@@ -97,6 +121,13 @@ def main() -> None:
              test_m["top1"], test_m["top5"], test_m["loss"], test_m["clips"])
     write_json(out / "metrics.json", {"history": history, "test": test_m, "best_epoch": ckpt["epoch"]})
     log.info("done in %s, outputs in %s", format_duration(time.time() - run_start), out)
+
+
+def _save_atomic(obj, path: Path) -> None:
+    """Write to a temporary file first, so an interrupted save never corrupts the checkpoint."""
+    tmp = path.with_suffix(".tmp")
+    torch.save(obj, tmp)
+    tmp.replace(path)
 
 
 if __name__ == "__main__":

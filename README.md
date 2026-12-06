@@ -125,6 +125,15 @@ Layers are numbered globally from 0 (Video Swin 0-23, MViT 0-15, TimeSformer 0-1
 new stage and change the tensor shape, so they are never pruned. TimeSformer has separate temporal and spatial
 attention in every layer; its head scripts take `--kind temporal|spatial`.
 
+## Run on a Colab GPU
+
+[![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/raquelpanapalen/video-transformer-pruning/blob/main/notebooks/colab.ipynb)
+
+[`notebooks/colab.ipynb`](notebooks/colab.ipynb) runs the whole pipeline on a Colab GPU: it clones this repository,
+downloads UCF101, and calls the scripts above. Open it in the browser with the badge, or from VS Code with the
+[Colab extension](https://marketplace.visualstudio.com/items?itemName=Google.colab) (*Select Kernel → Colab*). Outputs
+are kept on Google Drive and training resumes after a disconnect (`scripts/train.py --resume`).
+
 ## Repository layout
 
 ```
@@ -134,9 +143,11 @@ vtprune/
 ├── importance.py  # head importance, layer relevance, layer selection
 ├── complexity.py  # parameter and FLOP counts
 ├── train.py       # fine-tuning and evaluation loop
+├── logs.py        # logging setup for the scripts
 └── data/          # UCF101 and DAI loaders, clip sampling
 scripts/           # one script per experiment
 configs/           # dataset and training settings from the paper
+notebooks/         # Colab notebook that runs the scripts on a GPU
 tests/             # unit tests (pytest), no downloads or GPU needed
 ```
 

@@ -23,11 +23,11 @@ def build_model(name: str, num_classes: int, num_frames: int = 16, pretrained: b
 
 
 def save_checkpoint(path: str | Path, model: VideoTransformer, classes: dict[int, str], **meta) -> None:
-    Path(path).parent.mkdir(parents=True, exist_ok=True)
-    torch.save(
-        {"model": model.name, "classes": classes, "state_dict": model.state_dict(), **meta},
-        path,
-    )
+    path = Path(path)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_suffix(".tmp")  # write then rename, so an interrupted save keeps the old file
+    torch.save({"model": model.name, "classes": classes, "state_dict": model.state_dict(), **meta}, tmp)
+    tmp.replace(path)
 
 
 def load_checkpoint(path: str | Path, device: str | torch.device = "cpu") -> tuple[VideoTransformer, dict]:
