@@ -1,6 +1,7 @@
 from __future__ import annotations
 
-from torch.utils.data import DataLoader
+import torch
+from torch.utils.data import DataLoader, Subset
 
 from .base import ClipDataset, VideoSample, VideoSource
 from .dai import DAI
@@ -42,4 +43,19 @@ def build_loader(
     )
 
 
-__all__ = ["ClipDataset", "VideoSample", "VideoSource", "UCF101", "DAI", "build_source", "build_loader"]
+def random_subset(loader: DataLoader, max_batches: int | None, seed: int = 0) -> DataLoader:
+    """A loader over a fixed random subset of ``max_batches`` batches.
+
+    Split lists are sorted by class, so the first batches would cover only a few classes.
+    Returns ``loader`` unchanged when it is already small enough.
+    """
+    if not max_batches or max_batches >= len(loader):
+        return loader
+    g = torch.Generator().manual_seed(seed)
+    idx = torch.randperm(len(loader.dataset), generator=g)[: max_batches * loader.batch_size].tolist()
+    subset = Subset(loader.dataset, idx)
+    subset.classes = loader.dataset.classes
+    return DataLoader(subset, batch_size=loader.batch_size, num_workers=loader.num_workers)
+
+
+__all__ = ["random_subset", "ClipDataset", "VideoSample", "VideoSource", "UCF101", "DAI", "build_source", "build_loader"]

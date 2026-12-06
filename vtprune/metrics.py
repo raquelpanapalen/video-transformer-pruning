@@ -10,10 +10,11 @@ _EPS = 1e-12
 def jsd(p: torch.Tensor, q: torch.Tensor) -> torch.Tensor:
     """Jensen-Shannon divergence per row, base 2, so it lies in [0, 1] (Eq. 4).
 
-    ``p`` and ``q`` are probability distributions of shape ``(B, C)``.
+    ``p`` and ``q`` are probability distributions of shape ``(B, C)``. Computed on the CPU
+    in float64 (Apple MPS has no float64); the result is float32 on the CPU.
     """
-    p = p.double().clamp_min(0)
-    q = q.double().clamp_min(0)
+    p = p.detach().cpu().double().clamp_min(0)
+    q = q.detach().cpu().double().clamp_min(0)
     m = 0.5 * (p + q)
 
     def kl(a: torch.Tensor, b: torch.Tensor) -> torch.Tensor:

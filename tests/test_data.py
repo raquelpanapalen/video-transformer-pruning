@@ -72,3 +72,19 @@ def test_ucf101_splits_and_clips(ucf_root):
     assert clip.shape == (8, 3, 24, 24)
     assert 0 <= label < 3
     assert torch.isfinite(clip).all()
+
+
+def test_random_subset_is_fixed_and_spans_classes(ucf_root):
+    from torch.utils.data import DataLoader
+
+    from vtprune.data import random_subset
+
+    dataset = ClipDataset(UCF101(ucf_root, "train"), train=False, num_frames=4, resize=32, crop=24)
+    loader = DataLoader(dataset, batch_size=2)
+    subset = random_subset(loader, max_batches=3)
+    again = random_subset(loader, max_batches=3)
+    assert subset.dataset.indices == again.dataset.indices  # same seed, same clips
+    assert len(subset.dataset) == 6 and subset.dataset.classes == dataset.classes
+    labels = {dataset.items[i].label for i in subset.dataset.indices}
+    assert len(labels) > 1  # not just the first class
+    assert random_subset(loader, max_batches=None) is loader

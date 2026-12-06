@@ -2,12 +2,14 @@
 
 from __future__ import annotations
 
+import time
 from dataclasses import dataclass, field
 
 import torch
 from torch.utils.data import DataLoader
 from tqdm import tqdm
 
+from .logs import format_duration, logger
 from .metrics import delta_prob, jsd, relevance
 from .models import VideoTransformer
 
@@ -47,10 +49,17 @@ def _ablation_scores(model, loader, device, ablations, desc, max_batches=None) -
     jsd_sum = torch.zeros(len(ablations), dtype=torch.float64)
     dp_sum = torch.zeros(len(ablations), dtype=torch.float64)
     n = 0
+    total = len(loader) if max_batches is None else min(max_batches, len(loader))
+    logger.info(
+        "%s: %d ablations x %d batches (%d forward passes per batch)",
+        desc, len(ablations), total, len(ablations) + 1,
+    )
+    log_every = max(1, total // 20)
+    start = time.time()
     model.eval()
     with torch.inference_mode():
-        for b, (x, y) in enumerate(tqdm(loader, desc=desc)):
-            if max_batches is not None and b >= max_batches:
+        for b, (x, y) in enumerate(tqdm(loader, desc=desc, total=total)):
+            if b >= total:
                 break
             x, y = x.to(device), y.to(device)
             p = model(x).softmax(-1)
@@ -60,9 +69,22 @@ def _ablation_scores(model, loader, device, ablations, desc, max_batches=None) -
                 jsd_sum[i] += jsd(p, q).sum().item()
                 dp_sum[i] += delta_prob(p, q, y).sum().item()
             n += len(y)
+            if (b + 1) % log_every == 0 and b + 1 < total:
+                elapsed = time.time() - start
+                logger.info(
+                    "%s: batch %d/%d, %d clips | %.1f s/batch | eta %s",
+                    desc, b + 1, total, n, elapsed / (b + 1),
+                    format_duration(elapsed / (b + 1) * (total - b - 1)),
+                )
     if n == 0:
         raise ValueError("The loader produced no samples")
-    return Scores(names, (jsd_sum / n).float(), (dp_sum / n).float(), n)
+    scores = Scores(names, (jsd_sum / n).float(), (dp_sum / n).float(), n)
+    order = scores.relevance.argsort().tolist()
+    show = lambda idx: ", ".join(f"{names[i]} ({scores.relevance[i]:.4f})" for i in idx)  # noqa: E731
+    logger.info("%s: done, %d clips in %s", desc, n, format_duration(time.time() - start))
+    logger.info("%s: least relevant: %s", desc, show(order[:5]))
+    logger.info("%s: most relevant:  %s", desc, show(order[::-1][:5]))
+    return scores
 
 
 def head_importance(

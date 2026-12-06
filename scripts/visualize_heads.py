@@ -21,6 +21,7 @@ import torch.nn.functional as F  # noqa: E402
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from vtprune.data import ClipDataset, build_loader  # noqa: E402
+from vtprune.logs import log_run_header, setup_logging  # noqa: E402
 from vtprune.models import load_checkpoint  # noqa: E402
 from vtprune.utils import get_device, load_config  # noqa: E402
 
@@ -40,15 +41,23 @@ def main() -> None:
     parser.add_argument("--device")
     args = parser.parse_args()
 
+    log = setup_logging(Path(args.out).with_suffix(".log"))
     cfg = load_config(args.config, args.data_root)
     device = get_device(args.device)
+    log_run_header("visualize_heads.py", args, cfg, device)
     model, ckpt = load_checkpoint(args.checkpoint, device)
+    bad = [h for h in args.heads if not 0 <= h < model.num_heads(args.layer)]
+    if bad:
+        sys.exit(f"layer {args.layer} of {model.name} has {model.num_heads(args.layer)} heads, got {bad}")
     dataset = build_loader(cfg, args.split, shuffle=False, batch_size=1, augment=False).dataset
 
     clip, label = dataset[args.index]
     x = clip.unsqueeze(0).to(device)
     with torch.inference_mode():
-        pred = model(x).argmax(-1).item()
+        probs = model(x).softmax(-1)[0]
+    pred = probs.argmax().item()
+    log.info("clip %d of %s: true %s, predicted %s (p=%.3f)", args.index, args.split,
+             ckpt["classes"][label], ckpt["classes"][pred], probs[pred].item())
     maps = model.head_attention_maps(x, args.layer, kind=args.kind if model.name == "timesformer" else None)
     t, h, w = clip.shape[0], clip.shape[2], clip.shape[3]
     # upsample (heads, T', H', W') to the input resolution
@@ -74,7 +83,7 @@ def main() -> None:
     fig.tight_layout()
     Path(args.out).parent.mkdir(parents=True, exist_ok=True)
     fig.savefig(args.out, dpi=150)
-    print(f"saved {args.out}")
+    log.info("saved %s (layer %d, heads %s)", args.out, args.layer, args.heads)
 
 
 if __name__ == "__main__":
