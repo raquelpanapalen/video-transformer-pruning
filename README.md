@@ -50,8 +50,8 @@ layers and the last ones are consistently the most relevant, and the least relev
 ## Installation
 
 ```bash
-git clone https://github.com/raquelpanapalen/master-th.git
-cd master-th
+git clone https://github.com/raquelpanapalen/video-transformer-pruning.git
+cd video-transformer-pruning
 python -m venv .venv && source .venv/bin/activate
 pip install -r requirements.txt
 ```

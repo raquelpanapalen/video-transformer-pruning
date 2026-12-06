@@ -8,7 +8,7 @@ authors:
     given-names: Dominik
   - family-names: Gelautz
     given-names: Margrit
-repository-code: "https://github.com/raquelpanapalen/master-th"
+repository-code: "https://github.com/raquelpanapalen/video-transformer-pruning"
 license: MIT
 preferred-citation:
   type: conference-paper
